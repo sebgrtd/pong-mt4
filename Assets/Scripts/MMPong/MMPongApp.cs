@@ -24,7 +24,9 @@ public sealed class MMPongApp : MonoBehaviour
     GameObject topPaddle;
     GameObject bottomPaddle;
     GameObject ball;
-    Text scoreText;
+    GameObject scoreboardPanel;
+    readonly Text[] scoreboardNameTexts = new Text[4];
+    readonly Text[] scoreboardScoreTexts = new Text[4];
     Text statusText;
     Text playersText;
     GameObject phasePanel;
@@ -142,7 +144,78 @@ public sealed class MMPongApp : MonoBehaviour
         if (font == null)
             font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
-        scoreText = CreateText(canvasObject.transform, "Score", font, 24, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(580f, 40f));
+        // Build scoreboard panel centered at top
+        scoreboardPanel = new GameObject("Scoreboard Panel");
+        scoreboardPanel.transform.SetParent(canvasObject.transform, false);
+        RectTransform sbRect = scoreboardPanel.AddComponent<RectTransform>();
+        sbRect.anchorMin = new Vector2(0.5f, 1f);
+        sbRect.anchorMax = new Vector2(0.5f, 1f);
+        sbRect.pivot = new Vector2(0.5f, 1f);
+        sbRect.anchoredPosition = new Vector2(0f, -12f);
+        sbRect.sizeDelta = new Vector2(436f, 48f);
+
+        Color[] paddleColors = {
+            new Color(0.15f, 0.75f, 1f),    // Left: Light Blue
+            new Color(1f, 0.38f, 0.28f),    // Right: Coral/Orange
+            new Color(0.65f, 0.9f, 0.25f),   // Top: Lime Green
+            new Color(0.95f, 0.55f, 1f)     // Bottom: Lavender/Pink
+        };
+
+        string[] sideNames = { "Left", "Right", "Top", "Bottom" };
+
+        for (int i = 0; i < 4; i++)
+        {
+            float xPos = i * 112f;
+
+            // Card container
+            var cardObj = new GameObject(sideNames[i] + " Card");
+            cardObj.transform.SetParent(scoreboardPanel.transform, false);
+            var borderImage = cardObj.AddComponent<Image>();
+            borderImage.color = new Color(0.15f, 0.23f, 0.35f, 1f); // slate border
+            RectTransform cardRect = cardObj.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0f, 1f);
+            cardRect.anchorMax = new Vector2(0f, 1f);
+            cardRect.pivot = new Vector2(0f, 1f);
+            cardRect.anchoredPosition = new Vector2(xPos, 0f);
+            cardRect.sizeDelta = new Vector2(100f, 48f);
+
+            // Card background
+            var bgObj = new GameObject("Background");
+            bgObj.transform.SetParent(cardObj.transform, false);
+            var bgImage = bgObj.AddComponent<Image>();
+            bgImage.color = new Color(0.08f, 0.11f, 0.17f, 0.98f); // deep dark background
+            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.pivot = new Vector2(0.5f, 0.5f);
+            bgRect.anchoredPosition = Vector2.zero;
+            bgRect.sizeDelta = new Vector2(-2f, -2f); // 1px border
+
+            // Top color bar
+            var barObj = new GameObject("Color Bar");
+            barObj.transform.SetParent(cardObj.transform, false);
+            var barImage = barObj.AddComponent<Image>();
+            barImage.color = paddleColors[i];
+            RectTransform barRect = barObj.GetComponent<RectTransform>();
+            barRect.anchorMin = new Vector2(0f, 1f);
+            barRect.anchorMax = new Vector2(1f, 1f);
+            barRect.pivot = new Vector2(0.5f, 1f);
+            barRect.anchoredPosition = new Vector2(0f, -1f);
+            barRect.sizeDelta = new Vector2(-2f, 3f);
+
+            // Name / Side Text
+            Text nameText = CreateText(cardObj.transform, "Name", font, 11, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(90f, 14f));
+            nameText.color = new Color(0.58f, 0.64f, 0.74f, 1f); // slate-400
+            scoreboardNameTexts[i] = nameText;
+
+            // Score Text
+            Text scoreValueText = CreateText(cardObj.transform, "Score", font, 20, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(90f, 22f));
+            scoreValueText.color = Color.white;
+            scoreboardScoreTexts[i] = scoreValueText;
+        }
+
+        scoreboardPanel.SetActive(false);
+
         playersText = CreateText(canvasObject.transform, "Players", font, 14, TextAnchor.UpperLeft, new Vector2(1f, 1f), new Vector2(-16f, -70f), new Vector2(230f, 180f));
         statusText = CreateText(canvasObject.transform, "Status", font, 14, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(16f, 16f), new Vector2(880f, 44f));
         statusText.color = new Color(0.58f, 0.64f, 0.74f, 1f);
@@ -276,7 +349,7 @@ public sealed class MMPongApp : MonoBehaviour
         ball.transform.position = Vector3.Lerp(ball.transform.position, new Vector3(snapshot.BallX, snapshot.BallY, 0f), factor);
 
         SyncBonusObjects(snapshot);
-        scoreText.text = "L " + snapshot.LeftScore + " | R " + snapshot.RightScore + " | T " + snapshot.TopScore + " | B " + snapshot.BottomScore;
+        UpdateScoreboard(snapshot);
         UpdatePlayersText(snapshot);
         UpdateScreenState(snapshot);
         UpdatePhasePanel(snapshot);
@@ -459,8 +532,8 @@ public sealed class MMPongApp : MonoBehaviour
             worldRoot.SetActive(playing);
         if (connectionPanel != null)
             connectionPanel.SetActive(!connected);
-        if (scoreText != null)
-            scoreText.gameObject.SetActive(playing);
+        if (scoreboardPanel != null)
+            scoreboardPanel.SetActive(playing);
         if (playersText != null)
             playersText.gameObject.SetActive(playing);
         if (phasePanel != null)
@@ -582,6 +655,49 @@ public sealed class MMPongApp : MonoBehaviour
     string ReadName()
     {
         return string.IsNullOrWhiteSpace(nameInput.text) ? "Player" : nameInput.text.Trim();
+    }
+
+    void UpdateScoreboard(PongSnapshot snapshot)
+    {
+        if (scoreboardPanel == null)
+            return;
+
+        int[] scores = {
+            snapshot.LeftScore,
+            snapshot.RightScore,
+            snapshot.TopScore,
+            snapshot.BottomScore
+        };
+
+        string[] sideNames = { "LEFT", "RIGHT", "TOP", "BOTTOM" };
+
+        for (int i = 0; i < 4; i++)
+        {
+            PongSide side = (PongSide)i;
+            
+            string playerName = null;
+            for (int p = 0; p < snapshot.Players.Count; p++)
+            {
+                if (snapshot.Players[p].Side == side)
+                {
+                    playerName = snapshot.Players[p].Name;
+                    break;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(playerName))
+            {
+                if (playerName.Length > 7)
+                    playerName = playerName.Substring(0, 7);
+                scoreboardNameTexts[i].text = playerName;
+            }
+            else
+            {
+                scoreboardNameTexts[i].text = sideNames[i];
+            }
+
+            scoreboardScoreTexts[i].text = scores[i].ToString();
+        }
     }
 
     void OnClaimButtonClicked(PongSide side)
