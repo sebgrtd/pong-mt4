@@ -10,7 +10,8 @@ namespace MMPong
         Left = 0,
         Right = 1,
         Top = 2,
-        Bottom = 3
+        Bottom = 3,
+        None = 4
     }
 
     public enum PongMessageType
@@ -26,7 +27,8 @@ namespace MMPong
         Ping,
         Pong,
         Leave,
-        Error
+        Error,
+        ChooseSide
     }
 
     public enum PongGamePhase
@@ -96,6 +98,11 @@ namespace MMPong
         public static string Join(string playerName, PongSide side)
         {
             return string.Join("|", Version, "JOIN", EncodeText(playerName), ToSideCode(side));
+        }
+
+        public static string ChooseSide(int playerId, PongSide side)
+        {
+            return string.Join("|", Version, "CHOOSESIDE", playerId.ToString(CultureInfo.InvariantCulture), ToSideCode(side));
         }
 
         public static string Welcome(int playerId, PongSnapshot snapshot)
@@ -243,6 +250,14 @@ namespace MMPong
                         message.PlayerId = ParseInt(parts[2]);
                         return true;
 
+                    case "CHOOSESIDE":
+                        if (parts.Length < 4)
+                            return false;
+                        message.Type = PongMessageType.ChooseSide;
+                        message.PlayerId = ParseInt(parts[2]);
+                        message.Side = ParseSide(parts[3]);
+                        return true;
+
                     case "ERROR":
                         message.Type = PongMessageType.Error;
                         message.Error = parts.Length >= 3 ? DecodeText(parts[2]) : "Unknown error";
@@ -302,8 +317,10 @@ namespace MMPong
                     return "T";
                 case PongSide.Bottom:
                     return "B";
-                default:
+                case PongSide.Left:
                     return "L";
+                default:
+                    return "N";
             }
         }
 
@@ -452,7 +469,10 @@ namespace MMPong
             if (raw.Equals("B", StringComparison.OrdinalIgnoreCase) ||
                 raw.Equals("Bottom", StringComparison.OrdinalIgnoreCase))
                 return PongSide.Bottom;
-            return PongSide.Left;
+            if (raw.Equals("L", StringComparison.OrdinalIgnoreCase) ||
+                raw.Equals("Left", StringComparison.OrdinalIgnoreCase))
+                return PongSide.Left;
+            return PongSide.None;
         }
 
         static string F(float value)

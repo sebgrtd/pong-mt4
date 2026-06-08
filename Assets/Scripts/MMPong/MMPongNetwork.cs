@@ -214,6 +214,9 @@ namespace MMPong
                     case PongMessageType.Restart:
                         HandleRestart(endpointKey, message.PlayerId);
                         break;
+                    case PongMessageType.ChooseSide:
+                        HandleChooseSide(endpointKey, message.PlayerId, message.Side);
+                        break;
                     case PongMessageType.Leave:
                         HandleLeave(endpointKey, message.PlayerId);
                         break;
@@ -290,6 +293,21 @@ namespace MMPong
 
             phase = PongGamePhase.Lobby;
             simulation.ResetMatch();
+            Broadcast(MMPongProtocol.Snapshot(CreateServerSnapshot()));
+        }
+
+        void HandleChooseSide(string endpointKey, int playerId, PongSide side)
+        {
+            if (!IsKnownClient(endpointKey, playerId) || phase != PongGamePhase.Lobby)
+                return;
+
+            if (side != PongSide.None && simulation.IsSideOccupied(side, playerId))
+            {
+                peer.Send(clientsByPlayerId[playerId].EndPoint, MMPongProtocol.Error("Side already chosen by another player"));
+                return;
+            }
+
+            simulation.ChangePlayerSide(playerId, side);
             Broadcast(MMPongProtocol.Snapshot(CreateServerSnapshot()));
         }
 
@@ -419,6 +437,12 @@ namespace MMPong
         {
             if (IsRunning && IsJoined)
                 peer.Send(serverEndPoint, MMPongProtocol.Start(PlayerId));
+        }
+
+        public void RequestChooseSide(PongSide side)
+        {
+            if (IsRunning && IsJoined && serverEndPoint != null)
+                peer.Send(serverEndPoint, MMPongProtocol.ChooseSide(PlayerId, side));
         }
 
         public void RequestRestart()

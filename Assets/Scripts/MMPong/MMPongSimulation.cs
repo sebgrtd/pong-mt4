@@ -100,6 +100,27 @@ namespace MMPong
             players.Remove(playerId);
         }
 
+        public bool IsSideOccupied(PongSide side, int excludingPlayerId = 0)
+        {
+            if (side == PongSide.None)
+                return false;
+
+            foreach (PlayerState player in players.Values)
+            {
+                if (player.Id != excludingPlayerId && player.Side == side)
+                    return true;
+            }
+            return false;
+        }
+
+        public void ChangePlayerSide(int playerId, PongSide side)
+        {
+            if (players.TryGetValue(playerId, out PlayerState player))
+            {
+                player.Side = side;
+            }
+        }
+
         public bool SetInput(int playerId, int sequence, int direction)
         {
             if (!players.TryGetValue(playerId, out PlayerState player))

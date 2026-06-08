@@ -36,16 +36,20 @@ public sealed class MMPongApp : MonoBehaviour
     InputField nameInput;
     InputField ipInput;
     InputField portInput;
-    Toggle leftToggle;
-    Toggle rightToggle;
-    Toggle topToggle;
-    Toggle bottomToggle;
+
+    readonly Text[] sideTexts = new Text[4];
+    readonly Button[] sideButtons = new Button[4];
+
     PongSnapshot latestSnapshot;
 
     float renderLerp = 24f;
+    bool autoplayEnabled = false;
 
     void Start()
     {
+#if !UNITY_EDITOR
+        Screen.SetResolution(800, 600, FullScreenMode.Windowed);
+#endif
         Application.runInBackground = true;
         BuildWorld();
         BuildUi();
@@ -54,6 +58,11 @@ public sealed class MMPongApp : MonoBehaviour
 
     void Update()
     {
+        if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
+        {
+            autoplayEnabled = !autoplayEnabled;
+        }
+
         PongSide localSide = GetLocalSide();
         int direction = ReadDirection(localSide);
         int claimBonusId = ReadClaimBonusId();
@@ -136,8 +145,9 @@ public sealed class MMPongApp : MonoBehaviour
         scoreText = CreateText(canvasObject.transform, "Score", font, 24, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(580f, 40f));
         playersText = CreateText(canvasObject.transform, "Players", font, 14, TextAnchor.UpperLeft, new Vector2(1f, 1f), new Vector2(-16f, -70f), new Vector2(230f, 180f));
         statusText = CreateText(canvasObject.transform, "Status", font, 14, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(16f, 16f), new Vector2(880f, 44f));
+        statusText.color = new Color(0.58f, 0.64f, 0.74f, 1f);
 
-        connectionPanel = CreatePanel(canvasObject.transform, "Connection Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(328f, 244f));
+        connectionPanel = CreatePanel(canvasObject.transform, "Connection Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(328f, 160f));
         RectTransform connectionRect = connectionPanel.GetComponent<RectTransform>();
         connectionRect.pivot = new Vector2(0.5f, 0.5f);
         CreateLabel(connectionPanel.transform, "MMPong UDP 4 sides", font, new Vector2(12f, -10f), 18);
@@ -147,31 +157,61 @@ public sealed class MMPongApp : MonoBehaviour
         portInput = CreateInput(connectionPanel.transform, font, "Port", new Vector2(188f, -78f), DefaultPort.ToString());
         portInput.contentType = InputField.ContentType.IntegerNumber;
 
-        leftToggle = CreateToggle(connectionPanel.transform, font, "Left", new Vector2(16f, -116f), true);
-        rightToggle = CreateToggle(connectionPanel.transform, font, "Right", new Vector2(94f, -116f), false);
-        topToggle = CreateToggle(connectionPanel.transform, font, "Top", new Vector2(172f, -116f), false);
-        bottomToggle = CreateToggle(connectionPanel.transform, font, "Bottom", new Vector2(250f, -116f), false);
-        var group = connectionPanel.AddComponent<ToggleGroup>();
-        leftToggle.group = group;
-        rightToggle.group = group;
-        topToggle.group = group;
-        bottomToggle.group = group;
-        group.allowSwitchOff = false;
+        Button hostBtn = CreateButton(connectionPanel.transform, font, "Host", new Vector2(16f, -114f), StartHost);
+        StyleButton(hostBtn, new Color(0.1f, 0.6f, 0.4f, 1f));
+        
+        Button joinBtn = CreateButton(connectionPanel.transform, font, "Join", new Vector2(120f, -114f), JoinServer);
+        StyleButton(joinBtn, new Color(0.02f, 0.52f, 0.88f, 1f));
 
-        CreateButton(connectionPanel.transform, font, "Host", new Vector2(12f, -158f), StartHost);
-        CreateButton(connectionPanel.transform, font, "Join", new Vector2(106f, -158f), JoinServer);
-        CreateButton(connectionPanel.transform, font, "Disconnect", new Vector2(200f, -158f), Disconnect);
-        CreateLabel(connectionPanel.transform, "Space: claim a spawned bonus", font, new Vector2(12f, -200f), 13);
+        Button discBtn = CreateButton(connectionPanel.transform, font, "Disconnect", new Vector2(224f, -114f), Disconnect);
+        StyleButton(discBtn, new Color(0.47f, 0.55f, 0.67f, 1f));
 
-        phasePanel = CreatePanel(canvasObject.transform, "Phase Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(430f, 260f));
+        phasePanel = CreatePanel(canvasObject.transform, "Phase Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(500f, 380f));
         RectTransform phaseRect = phasePanel.GetComponent<RectTransform>();
         phaseRect.pivot = new Vector2(0.5f, 0.5f);
         phaseTitleText = CreateText(phasePanel.transform, "Phase Title", font, 28, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(390f, 44f));
-        phaseBodyText = CreateText(phasePanel.transform, "Phase Body", font, 16, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -76f), new Vector2(390f, 116f));
-        phaseButton = CreateButton(phasePanel.transform, font, "Start", new Vector2(125f, -200f), OnPhaseButtonClicked);
+        phaseBodyText = CreateText(phasePanel.transform, "Phase Body", font, 15, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(20f, -76f), new Vector2(200f, 220f));
+        phaseBodyText.color = Color.white;
+        
+        phaseButton = CreateButton(phasePanel.transform, font, "Start", new Vector2(260f, -320f), OnPhaseButtonClicked);
+        StyleButton(phaseButton, new Color(0.1f, 0.6f, 0.4f, 1f));
         phaseButtonText = phaseButton.GetComponentInChildren<Text>();
-        phaseDisconnectButton = CreateButton(phasePanel.transform, font, "Leave", new Vector2(223f, -200f), Disconnect);
+        
+        phaseDisconnectButton = CreateButton(phasePanel.transform, font, "Leave", new Vector2(380f, -320f), Disconnect);
+        StyleButton(phaseDisconnectButton, new Color(0.8f, 0.25f, 0.25f, 1f));
+        
         phasePanel.SetActive(false);
+
+        string[] sideNames = { "Left", "Right", "Top", "Bottom" };
+        for (int i = 0; i < 4; i++)
+        {
+            PongSide side = (PongSide)i;
+            float yPos = -76f - (i * 45f);
+
+            var rowObj = new GameObject(sideNames[i] + " Row");
+            rowObj.transform.SetParent(phasePanel.transform, false);
+            RectTransform rowRect = rowObj.AddComponent<RectTransform>();
+            rowRect.anchorMin = new Vector2(0f, 1f);
+            rowRect.anchorMax = new Vector2(0f, 1f);
+            rowRect.pivot = new Vector2(0f, 1f);
+            rowRect.anchoredPosition = new Vector2(240f, yPos);
+            rowRect.sizeDelta = new Vector2(240f, 36f);
+
+            Text sideText = CreateText(rowObj.transform, "Label", font, 14, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(150f, 30f));
+            sideText.color = Color.white;
+            sideTexts[i] = sideText;
+
+            Button sideBtn = CreateButton(rowObj.transform, font, "Claim", new Vector2(160f, 0f), () => OnClaimButtonClicked(side));
+            RectTransform btnRect = sideBtn.GetComponent<RectTransform>();
+            btnRect.anchorMin = new Vector2(0f, 0.5f);
+            btnRect.anchorMax = new Vector2(0f, 0.5f);
+            btnRect.pivot = new Vector2(0f, 0.5f);
+            btnRect.anchoredPosition = new Vector2(160f, 0f);
+            btnRect.sizeDelta = new Vector2(70f, 26f);
+            StyleButton(sideBtn, new Color(0.02f, 0.52f, 0.88f, 1f));
+
+            sideButtons[i] = sideBtn;
+        }
     }
 
     void StartHost()
@@ -181,7 +221,7 @@ public sealed class MMPongApp : MonoBehaviour
             Disconnect();
             int port = ReadPort();
             server.Start(port);
-            client.Start("127.0.0.1", port, ReadName(), ReadSide());
+            client.Start("127.0.0.1", port, ReadName(), PongSide.None);
             ApplySnapshot(new PongSnapshot());
         }
         catch (Exception ex)
@@ -195,7 +235,7 @@ public sealed class MMPongApp : MonoBehaviour
         try
         {
             Disconnect();
-            client.Start(ipInput.text.Trim(), ReadPort(), ReadName(), ReadSide());
+            client.Start(ipInput.text.Trim(), ReadPort(), ReadName(), PongSide.None);
             ApplySnapshot(new PongSnapshot());
         }
         catch (Exception ex)
@@ -342,15 +382,71 @@ public sealed class MMPongApp : MonoBehaviour
         }
 
         phaseTitleText.text = "Lobby";
-        phaseBodyText.text =
-            "Players connected: " + snapshot.Players.Count + "\n" +
-            ScoreLine(snapshot) + "\n" +
-            "Target score: " + MMPongSimulation.TargetScore + "\n" +
-            "Start when everyone picked a side.";
+        
+        string playersList = "Connected Players (" + snapshot.Players.Count + "):\n";
+        for (int i = 0; i < snapshot.Players.Count; i++)
+        {
+            PongPlayerInfo p = snapshot.Players[i];
+            string sideName = p.Side == PongSide.None ? "Selecting..." : p.Side.ToString();
+            playersList += "- " + p.Name + " (" + sideName + ")\n";
+        }
+        phaseBodyText.text = playersList + "\nTarget Score: " + MMPongSimulation.TargetScore;
+        phaseBodyText.supportRichText = true;
+
         phaseButtonText.text = client.IsJoined ? "Start" : "Waiting";
-        phaseButton.interactable = client.IsJoined;
+        
+        bool hasPickedSide = GetLocalSide() != PongSide.None;
+        phaseButton.interactable = client.IsJoined && hasPickedSide;
+
         if (phaseDisconnectButton != null)
             phaseDisconnectButton.gameObject.SetActive(true);
+
+        string[] sideNames = { "Left", "Right", "Top", "Bottom" };
+        for (int i = 0; i < 4; i++)
+        {
+            PongSide side = (PongSide)i;
+            
+            PongPlayerInfo occupant = default;
+            bool hasOccupant = false;
+            for (int p = 0; p < snapshot.Players.Count; p++)
+            {
+                if (snapshot.Players[p].Side == side)
+                {
+                    occupant = snapshot.Players[p];
+                    hasOccupant = true;
+                    break;
+                }
+            }
+
+            if (hasOccupant)
+            {
+                bool isSelf = occupant.Id == client.PlayerId;
+                sideTexts[i].text = sideNames[i] + ": <b>" + occupant.Name + "</b>" + (isSelf ? " <color=#10b981>(You)</color>" : "");
+                sideTexts[i].supportRichText = true;
+
+                if (isSelf)
+                {
+                    sideButtons[i].gameObject.SetActive(true);
+                    sideButtons[i].interactable = true;
+                    sideButtons[i].GetComponentInChildren<Text>().text = "Leave";
+                    StyleButton(sideButtons[i], new Color(0.8f, 0.25f, 0.25f, 1f));
+                }
+                else
+                {
+                    sideButtons[i].gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                sideTexts[i].text = sideNames[i] + ": <color=#64748b>Empty</color>";
+                sideTexts[i].supportRichText = true;
+                
+                sideButtons[i].gameObject.SetActive(true);
+                sideButtons[i].interactable = client.IsJoined;
+                sideButtons[i].GetComponentInChildren<Text>().text = "Claim";
+                StyleButton(sideButtons[i], new Color(0.02f, 0.52f, 0.88f, 1f));
+            }
+        }
     }
 
     void UpdateScreenState(PongSnapshot snapshot)
@@ -369,6 +465,15 @@ public sealed class MMPongApp : MonoBehaviour
             playersText.gameObject.SetActive(playing);
         if (phasePanel != null)
             phasePanel.SetActive(showingPhaseScreen);
+
+        bool showSideRows = showingPhaseScreen && (snapshot.Phase == PongGamePhase.Lobby);
+        for (int i = 0; i < 4; i++)
+        {
+            if (sideTexts[i] != null && sideTexts[i].transform.parent != null)
+            {
+                sideTexts[i].transform.parent.gameObject.SetActive(showSideRows);
+            }
+        }
     }
 
     GameObject AttachToWorld(GameObject obj)
@@ -394,6 +499,10 @@ public sealed class MMPongApp : MonoBehaviour
     void UpdateStatus(PongSide side, int direction, int claimBonusId)
     {
         string mode = server.IsRunning ? "Host + Client" : client.IsRunning ? "Client" : "Offline";
+        if (autoplayEnabled)
+            mode += " (BOT - B key to toggle)";
+        else
+            mode += " (B key for BOT)";
         string input = direction > 0 ? "+" : direction < 0 ? "-" : "idle";
         string controls = side == PongSide.Top || side == PongSide.Bottom
             ? "A/Q/Left and D/Right"
@@ -404,6 +513,32 @@ public sealed class MMPongApp : MonoBehaviour
 
     int ReadDirection(PongSide side)
     {
+        if (autoplayEnabled && latestSnapshot != null)
+        {
+            float ballX = latestSnapshot.BallX;
+            float ballY = latestSnapshot.BallY;
+            float epsilon = 0.25f;
+
+            if (side == PongSide.Top || side == PongSide.Bottom)
+            {
+                float paddleX = (side == PongSide.Top) ? latestSnapshot.TopPaddleX : latestSnapshot.BottomPaddleX;
+                if (ballX > paddleX + epsilon)
+                    return 1;
+                if (ballX < paddleX - epsilon)
+                    return -1;
+                return 0;
+            }
+            else
+            {
+                float paddleY = (side == PongSide.Left) ? latestSnapshot.LeftPaddleY : latestSnapshot.RightPaddleY;
+                if (ballY > paddleY + epsilon)
+                    return 1;
+                if (ballY < paddleY - epsilon)
+                    return -1;
+                return 0;
+            }
+        }
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
             return 0;
@@ -426,8 +561,16 @@ public sealed class MMPongApp : MonoBehaviour
 
     int ReadClaimBonusId()
     {
+        if (latestSnapshot == null || latestSnapshot.Bonuses.Count == 0)
+            return NoClaim;
+
+        if (autoplayEnabled)
+        {
+            return latestSnapshot.Bonuses[0].Id;
+        }
+
         Keyboard keyboard = Keyboard.current;
-        if (keyboard == null || latestSnapshot == null || latestSnapshot.Bonuses.Count == 0)
+        if (keyboard == null)
             return NoClaim;
 
         if (!keyboard.spaceKey.wasPressedThisFrame && !keyboard.enterKey.wasPressedThisFrame)
@@ -441,15 +584,20 @@ public sealed class MMPongApp : MonoBehaviour
         return string.IsNullOrWhiteSpace(nameInput.text) ? "Player" : nameInput.text.Trim();
     }
 
-    PongSide ReadSide()
+    void OnClaimButtonClicked(PongSide side)
     {
-        if (rightToggle != null && rightToggle.isOn)
-            return PongSide.Right;
-        if (topToggle != null && topToggle.isOn)
-            return PongSide.Top;
-        if (bottomToggle != null && bottomToggle.isOn)
-            return PongSide.Bottom;
-        return PongSide.Left;
+        if (!client.IsJoined)
+            return;
+
+        PongSide currentSide = GetLocalSide();
+        if (currentSide == side)
+        {
+            client.RequestChooseSide(PongSide.None);
+        }
+        else
+        {
+            client.RequestChooseSide(side);
+        }
     }
 
     PongSide GetLocalSide()
@@ -463,7 +611,7 @@ public sealed class MMPongApp : MonoBehaviour
             }
         }
 
-        return ReadSide();
+        return PongSide.None;
     }
 
     int ReadPort()
@@ -525,14 +673,26 @@ public sealed class MMPongApp : MonoBehaviour
     {
         var obj = new GameObject(name);
         obj.transform.SetParent(parent, false);
-        var image = obj.AddComponent<Image>();
-        image.color = new Color(0.05f, 0.07f, 0.1f, 0.86f);
+        var borderImage = obj.AddComponent<Image>();
+        borderImage.color = new Color(0.15f, 0.23f, 0.35f, 1f);
         RectTransform rect = obj.GetComponent<RectTransform>();
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
+
+        var bgObj = new GameObject(name + " Background");
+        bgObj.transform.SetParent(obj.transform, false);
+        var bgImage = bgObj.AddComponent<Image>();
+        bgImage.color = new Color(0.08f, 0.11f, 0.17f, 0.98f);
+        RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.pivot = new Vector2(0.5f, 0.5f);
+        bgRect.anchoredPosition = Vector2.zero;
+        bgRect.sizeDelta = new Vector2(-4f, -4f);
+        
         return obj;
     }
 
@@ -567,7 +727,7 @@ public sealed class MMPongApp : MonoBehaviour
         var obj = new GameObject(placeholder + " Input");
         obj.transform.SetParent(parent, false);
         Image image = obj.AddComponent<Image>();
-        image.color = new Color(0.9f, 0.94f, 1f, 0.95f);
+        image.color = new Color(0.12f, 0.16f, 0.23f, 1f);
         InputField input = obj.AddComponent<InputField>();
         RectTransform rect = obj.GetComponent<RectTransform>();
         rect.anchorMin = new Vector2(0f, 1f);
@@ -577,11 +737,11 @@ public sealed class MMPongApp : MonoBehaviour
         rect.sizeDelta = placeholder == "Port" ? new Vector2(72f, 28f) : new Vector2(166f, 28f);
 
         Text text = CreateText(obj.transform, "Text", font, 14, TextAnchor.MiddleLeft, new Vector2(0f, 0f), new Vector2(8f, 0f), new Vector2(rect.sizeDelta.x - 16f, 28f));
-        text.color = Color.black;
+        text.color = Color.white;
         StretchText(text.rectTransform, new Vector2(8f, 0f), new Vector2(-8f, 0f));
 
         Text placeholderText = CreateText(obj.transform, "Placeholder", font, 14, TextAnchor.MiddleLeft, new Vector2(0f, 0f), new Vector2(8f, 0f), new Vector2(rect.sizeDelta.x - 16f, 28f));
-        placeholderText.color = new Color(0f, 0f, 0f, 0.45f);
+        placeholderText.color = new Color(0.58f, 0.64f, 0.74f, 0.75f);
         placeholderText.text = placeholder;
         StretchText(placeholderText.rectTransform, new Vector2(8f, 0f), new Vector2(-8f, 0f));
 
@@ -632,12 +792,28 @@ public sealed class MMPongApp : MonoBehaviour
         return toggle;
     }
 
+    static void StyleButton(Button button, Color baseColor)
+    {
+        if (button.targetGraphic != null)
+        {
+            button.targetGraphic.color = baseColor;
+        }
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock cb = button.colors;
+        cb.normalColor = baseColor;
+        cb.highlightedColor = Color.Lerp(baseColor, Color.white, 0.15f);
+        cb.pressedColor = Color.Lerp(baseColor, Color.black, 0.2f);
+        cb.selectedColor = baseColor;
+        cb.disabledColor = new Color(baseColor.r * 0.5f, baseColor.g * 0.5f, baseColor.b * 0.5f, 0.4f);
+        button.colors = cb;
+    }
+
     static Button CreateButton(Transform parent, Font font, string label, Vector2 position, UnityEngine.Events.UnityAction onClick)
     {
         var obj = new GameObject(label + " Button");
         obj.transform.SetParent(parent, false);
         Image image = obj.AddComponent<Image>();
-        image.color = new Color(0.13f, 0.36f, 0.7f, 1f);
+        image.color = new Color(0.02f, 0.52f, 0.88f, 1f);
         Button button = obj.AddComponent<Button>();
         button.targetGraphic = image;
         button.onClick.AddListener(onClick);
@@ -646,9 +822,12 @@ public sealed class MMPongApp : MonoBehaviour
         rect.anchorMax = new Vector2(0f, 1f);
         rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(82f, 30f);
+        rect.sizeDelta = new Vector2(90f, 30f);
+
+        StyleButton(button, new Color(0.02f, 0.52f, 0.88f, 1f));
 
         Text text = CreateText(obj.transform, label, font, 14, TextAnchor.MiddleCenter, new Vector2(0f, 0f), Vector2.zero, rect.sizeDelta);
+        text.color = Color.white;
         StretchText(text.rectTransform, Vector2.zero, Vector2.zero);
         return button;
     }
