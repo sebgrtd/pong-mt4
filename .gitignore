@@ -1,0 +1,49 @@
+# This .gitignore file template is utility for Unity projects.
+#
+# Keep in mind that Assets/Plugins/ might contain DLLs or other binaries that you want to keep.
+# If you want to check in DLLs, you'll need to remove their extension from the ignored patterns.
+
+/[L|l]ibrary/
+/[T|t]emp/
+/[O|o]bj/
+/[B|b]uild/
+/[B|b]uilds/
+/[L|l]ogs/
+/[U|u]ser[S|s]ettings/
+
+# MemoryCaptures can get HTML report files created next to them
+/[A|a]ssets/MemoryCaptures**
+
+# Asset hashes/metadata in Library/ or Temp/ are ignored, but some metadata files might be in root
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.VC.db
+
+# Unity3D generated meta files
+# (Do NOT ignore meta files inside Assets!)
+
+# Crashlytics generated file
+crashlytics-build.properties
+
+# PackedPlayModeBuildLogs
+/[A|a]ssets/PackedPlayModeBuildLogs**
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
